@@ -40,7 +40,7 @@ git init
 git branch -M main
 git add .
 git commit -m "Initial Wallpaper Curator project"
-git remote add origin https://github.com/tyevs777/wallaperCurator.git
+git remote add origin https://github.com/tyevs777/wallpaperCurator.git
 git push -u origin main
 ```
 
