@@ -12,8 +12,8 @@ Download the standalone **Wallpaper Curator Python** installer from GitHub Relea
 To run from source, install Python 3.10 or later with Tk support, then run `python -m pip install -r requirements-python.txt` and `python python_app\wallpaper_curator.py` from the project root. Use `python python_app\wallpaper_curator.py --once` for a scheduled download; add `--set-wallpaper` to apply it without a preview.
 
 ## Quick start
-1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
-2. From the project root run `dotnet run` to launch the tray app.
+1. For normal use, install the self-contained C# installer from GitHub Releases; the .NET runtime is included.
+2. To run from source, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and run `dotnet run` from the project root.
 3. Right-click the tray icon and choose **Download now** to preview an image, review its source credit, then set it or skip it.
 4. To download once without the tray: `dotnet run -- --once`. Add `--set-wallpaper` to apply the result without opening the preview.
 
@@ -25,6 +25,10 @@ One-shot failures are logged to `%LOCALAPPDATA%\WallpaperCurator\errors.log` and
 2. Open **Actions > Windows unsigned release > Run workflow** to test both installers without creating a release.
 3. When it passes, push a tag like `v1.0.0` to publish both unsigned installers with generated release notes and checksums.
 4. Keep the tag in sync with `AppVersion` in both installer scripts.
+
+The output files are `dist\WallpaperCurator-CSharp-Setup-<version>-win-x64.exe` and `dist\WallpaperCurator-Python-Setup-<version>-win-x64.exe`. The Python installer bundles its runtime and dependencies; the C# installer is self-contained.
+
+To build locally, install Inno Setup 6, run `dotnet publish .\WallpaperCurator.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish`, install Python packaging dependencies with `python -m pip install -r requirements-python-packaging.txt`, then package with PyInstaller and compile both scripts in `installer\` using `ISCC.exe`.
 
 ## Limitations
 - The app builds and runs on Windows; the release workflow and installer still need a release-build test.

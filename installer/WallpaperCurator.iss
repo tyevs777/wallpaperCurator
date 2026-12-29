@@ -18,7 +18,7 @@ ArchitecturesAllowed=x64compatible
 Name: "desktop"; Description: "Create desktop shortcut"; Flags: unchecked
 Name: "startup"; Description: "Start when I sign in"; Flags: unchecked
 [Files]
-Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\publish\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{group}\Wallpaper Curator"; Filename: "{app}\WallpaperCurator.exe"
 Name: "{autodesktop}\Wallpaper Curator"; Filename: "{app}\WallpaperCurator.exe"; Tasks: desktop
