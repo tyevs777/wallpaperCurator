@@ -8,7 +8,6 @@ namespace WallpaperCurator;
 
 internal sealed class Settings
 {
-    public bool AutoSet { get; set; }
     public List<string> Categories { get; set; } = ["Eye Candy"];
     public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WallpaperCurator");
     public static string HistoryPath => Path.Combine(Root, "history.json");
@@ -131,7 +130,8 @@ internal sealed class Engine : IDisposable
                 Directory.CreateDirectory(directory);
                 var file = Path.Combine(directory, $"{DateTime.Now:yyyy-MM-dd}_{name}_{item.Source.Replace(' ', '-')}_{item.Id}.{extension}");
                 File.WriteAllBytes(file, buffer.ToArray());
-                var saved = new SavedImage(item.Id, item.Source, item.Title, item.Category, file, item.PageUrl.ToString(), DateTimeOffset.Now);
+                var saved = new SavedImage(item.Id, item.Source, item.Title, item.Category, file,
+                    item.PageUrl.ToString(), DateTimeOffset.Now) { Attribution = item.Attribution };
                 history.Add(saved);
                 File.WriteAllText(Settings.HistoryPath, JsonSerializer.Serialize(history, new JsonSerializerOptions { WriteIndented = true }));
                 return saved;

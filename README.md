@@ -5,8 +5,8 @@ A compact Windows .NET 10 notification-area app for collecting high-resolution w
 ## Quick start
 1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 2. From the project root run `dotnet run` to launch the tray app.
-3. Right-click the tray icon to download, change wallpaper, view history, or change settings.
-4. To download once without the tray: `dotnet run -- --once`. Add `--set-wallpaper` to apply the result.
+3. Right-click the tray icon and choose **Download now** to preview an image, review its source credit, then set it or skip it.
+4. To download once without the tray: `dotnet run -- --once`. Add `--set-wallpaper` to apply the result without opening the preview.
 
 Saved images and JSON history/settings are under `%LOCALAPPDATA%\WallpaperCurator`.
 One-shot failures are logged to `%LOCALAPPDATA%\WallpaperCurator\errors.log` and return a nonzero exit code.
@@ -18,7 +18,7 @@ One-shot failures are logged to `%LOCALAPPDATA%\WallpaperCurator\errors.log` and
 4. Keep the tag in sync with `AppVersion` in `installer/WallpaperCurator.iss`.
 
 ## Limitations
-- This source package has not been compiled or run on Windows in the current environment. Test the first GitHub Actions build.
+- The app builds and runs on Windows; the release workflow and installer still need a release-build test.
 - NASA APOD does not expose image dimensions; actual dimensions are verified after download. The program accepts JPEG and PNG images and does not upscale images.
 - Wallhaven uses its monthly toplist. NASA uses editorially chosen daily images. Wikimedia uses featured images. These are different selection signals, not a universal popularity metric.
 - The available categories are Eye Candy (Wallhaven's monthly toplist), Space (NASA APOD), and Featured (Wikimedia Commons). Eye Candy is selected by default.

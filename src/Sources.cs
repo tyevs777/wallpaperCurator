@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace WallpaperCurator;
 
@@ -32,7 +34,13 @@ internal sealed class WallhavenSource : ISource
             int w = item.Number("dimension_x"), h = item.Number("dimension_y");
             if (image is null || page is null || w < 1920 || h < 1080 || w < h) continue;
             string id = item.Text("id");
-            output.Add(new Candidate(id, Name, $"Eye Candy wallpaper {id}", "Eye Candy", image, page, w, h, 1.0 - rank / 100.0));
+            string attribution = item.TryGetProperty("uploader", out var uploader)
+                ? uploader.Text("username")
+                : "";
+            output.Add(new Candidate(id, Name, $"Eye Candy wallpaper {id}", "Eye Candy", image, page, w, h, 1.0 - rank / 100.0)
+            {
+                Attribution = string.IsNullOrWhiteSpace(attribution) ? "" : $"Uploader: {attribution}"
+            });
         }
         return output;
     }
@@ -58,7 +66,10 @@ internal sealed class NasaSource : ISource
             if (image is null || page is null || !DateTimeOffset.TryParse(item.Text("date"), out var date)) continue;
             // APOD does not publish dimensions; the downloader verifies them before saving.
             output.Add(new Candidate(date.ToString("yyyy-MM-dd"), Name, item.Text("title"), "Space", image, page,
-                1920, 1080, 0.5 + (date - new DateTimeOffset(start, TimeSpan.Zero)).TotalDays / 100, date));
+                1920, 1080, 0.5 + (date - new DateTimeOffset(start, TimeSpan.Zero)).TotalDays / 100, date)
+            {
+                Attribution = item.Text("copyright")
+            });
         }
         return output;
     }
@@ -69,7 +80,7 @@ internal sealed class CommonsSource : ISource
     public string Name => "Wikimedia Commons";
     public async Task<IReadOnlyList<Candidate>> FindAsync(HttpClient client, CancellationToken ct)
     {
-        const string url = "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Featured_pictures_on_Wikimedia_Commons&gcmtype=file&gcmlimit=50&prop=imageinfo&iiprop=url%7Csize&format=json";
+        const string url = "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Featured_pictures_on_Wikimedia_Commons&gcmtype=file&gcmlimit=50&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiextmetadatafilter=Artist%7CCredit%7CLicenseShortName&format=json";
         using var response = await client.GetAsync(url, ct);
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
@@ -85,8 +96,27 @@ internal sealed class CommonsSource : ISource
             string title = item.Text("title");
             var page = JsonHelpers.Url("https://commons.wikimedia.org/wiki/" + Uri.EscapeDataString(title.Replace(' ', '_')));
             if (image is null || page is null || w < 1920 || h < 1080 || w < h) continue;
-            output.Add(new Candidate(entry.Name, Name, title.Replace("File:", ""), "Featured", image, page, w, h, 0.5));
+            string artist = MetadataText(info, "Artist");
+            string credit = MetadataText(info, "Credit");
+            string license = MetadataText(info, "LicenseShortName");
+            string attribution = string.Join(" | ", new[]
+            {
+                string.IsNullOrWhiteSpace(artist) ? credit : artist,
+                license
+            }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            output.Add(new Candidate(entry.Name, Name, title.Replace("File:", ""), "Featured", image, page, w, h, 0.5)
+            {
+                Attribution = attribution
+            });
         }
         return output;
+    }
+
+    private static string MetadataText(JsonElement info, string key)
+    {
+        if (!info.TryGetProperty("extmetadata", out var metadata) ||
+            !metadata.TryGetProperty(key, out var field)) return "";
+        string value = field.Text("value");
+        return Regex.Replace(WebUtility.HtmlDecode(value), "<[^>]*>", "").Trim();
     }
 }

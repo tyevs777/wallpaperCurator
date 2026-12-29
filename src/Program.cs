@@ -74,12 +74,15 @@ internal sealed class TrayContext : ApplicationContext
             var saved = await engine.DownloadAsync(CancellationToken.None);
             if (saved is null) { Notify("No eligible new wallpaper found."); return; }
             position = 0;
-            if (Settings.LoadSettings().AutoSet && !Engine.SetWallpaper(saved.FilePath))
+            using var preview = new WallpaperPreviewForm(saved);
+            if (preview.ShowDialog() != DialogResult.OK)
             {
-                Notify($"Saved {saved.Title}, but Windows could not set the wallpaper.");
+                Notify($"Saved {saved.Title}; not applied.");
                 return;
             }
-            Notify($"Saved {saved.Title}");
+            Notify(Engine.SetWallpaper(saved.FilePath)
+                ? $"Set {saved.Title}"
+                : $"Saved {saved.Title}, but Windows could not set the wallpaper.");
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Wallpaper Curator"); }
         finally { busy = false; download.Enabled = true; }
@@ -117,15 +120,13 @@ internal sealed class TrayContext : ApplicationContext
     private static void ShowSettings()
     {
         var settings = Settings.LoadSettings();
-        using var form = new Form { Text = "Settings", Width = 360, Height = 325, StartPosition = FormStartPosition.CenterScreen };
-        var auto = new CheckBox { Left = 12, Top = 15, Width = 320, Text = "Set wallpaper after downloading", Checked = settings.AutoSet };
-        var categories = new CheckedListBox { Left = 12, Top = 55, Width = 310, Height = 155, CheckOnClick = true };
+        using var form = new Form { Text = "Settings", Width = 360, Height = 250, StartPosition = FormStartPosition.CenterScreen };
+        var categories = new CheckedListBox { Left = 12, Top = 15, Width = 310, Height = 155, CheckOnClick = true };
         foreach (string cat in new[] { "Eye Candy", "Space", "Featured" }) categories.Items.Add(cat, settings.Categories.Contains(cat));
-        var save = new Button { Left = 235, Top = 225, Width = 85, Text = "Save", DialogResult = DialogResult.OK };
-        form.Controls.AddRange([auto, categories, save]);
+        var save = new Button { Left = 235, Top = 190, Width = 85, Text = "Save", DialogResult = DialogResult.OK };
+        form.Controls.AddRange([categories, save]);
         form.AcceptButton = save;
         if (form.ShowDialog() != DialogResult.OK) return;
-        settings.AutoSet = auto.Checked;
         settings.Categories = categories.CheckedItems.Cast<string>().ToList();
         settings.Save();
     }
@@ -208,4 +209,61 @@ internal sealed class TrayContext : ApplicationContext
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(IntPtr handle);
+}
+
+internal sealed class WallpaperPreviewForm : Form
+{
+    public WallpaperPreviewForm(SavedImage saved)
+    {
+        Text = "Wallpaper preview";
+        ClientSize = new Size(820, 620);
+        MinimumSize = new Size(640, 480);
+        StartPosition = FormStartPosition.CenterScreen;
+
+        var image = Image.FromFile(saved.FilePath);
+        var picture = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, Image = image, BackColor = Color.FromArgb(24, 32, 42) };
+        string attribution = string.IsNullOrWhiteSpace(saved.Attribution)
+            ? "Creator credit is not available; see the source page."
+            : saved.Attribution;
+        var details = new Label
+        {
+            Dock = DockStyle.Fill,
+            AutoEllipsis = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Text = $"{saved.Title}{Environment.NewLine}{saved.Source} | {image.Width} × {image.Height}{Environment.NewLine}Credit: {attribution}"
+        };
+        var actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false
+        };
+        var set = new Button { Text = "Set wallpaper", AutoSize = true, DialogResult = DialogResult.OK };
+        var skip = new Button { Text = "Skip", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var source = new LinkLabel { Text = "Open source page", AutoSize = true, Margin = new Padding(0, 8, 12, 0) };
+        if (Uri.TryCreate(saved.PageUrl, UriKind.Absolute, out var page) && page.Scheme == Uri.UriSchemeHttps)
+        {
+            source.LinkClicked += (_, _) =>
+            {
+                try { Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true }); }
+                catch (Exception ex) { MessageBox.Show(ex.Message, "Wallpaper Curator"); }
+            };
+        }
+        else source.Enabled = false;
+
+        actions.Controls.Add(set);
+        actions.Controls.Add(skip);
+        actions.Controls.Add(source);
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10), ColumnCount = 1, RowCount = 3 };
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.Controls.Add(picture, 0, 0);
+        layout.Controls.Add(details, 0, 1);
+        layout.Controls.Add(actions, 0, 2);
+        Controls.Add(layout);
+        AcceptButton = set;
+        CancelButton = skip;
+        FormClosed += (_, _) => image.Dispose();
+    }
 }
