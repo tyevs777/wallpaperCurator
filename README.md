@@ -2,6 +2,8 @@
 
 A compact Windows .NET 10 notification-area app for collecting high-resolution wallpapers from Wallhaven, NASA APOD, and Wikimedia Commons. The project has one C# application, one unsigned installer script, and one GitHub Actions workflow.
 
+See the [Wallpaper Curator User Manual](docs/WallpaperCurator-User-Manual.pdf) for installation, tray controls, downloads, settings, and troubleshooting.
+
 ## Quick start
 1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 2. From the project root run `dotnet run` to launch the tray app.
