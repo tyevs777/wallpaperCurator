@@ -9,6 +9,7 @@ A compact Windows .NET 10 notification-area app for collecting high-resolution w
 4. To download once without the tray: `dotnet run -- --once`. Add `--set-wallpaper` to apply the result.
 
 Saved images and JSON history/settings are under `%LOCALAPPDATA%\WallpaperCurator`.
+One-shot failures are logged to `%LOCALAPPDATA%\WallpaperCurator\errors.log` and return a nonzero exit code.
 
 ## GitHub release
 1. Upload this entire folder's **contents** to the root of your GitHub repository, including the hidden `.github` folder.

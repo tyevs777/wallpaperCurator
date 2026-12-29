@@ -13,6 +13,12 @@ internal sealed class Settings
     public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WallpaperCurator");
     public static string HistoryPath => Path.Combine(Root, "history.json");
     public static string SettingsPath => Path.Combine(Root, "settings.json");
+    public static string LogPath => Path.Combine(Root, "errors.log");
+    public static void LogError(string context, Exception error)
+    {
+        Directory.CreateDirectory(Root);
+        File.AppendAllText(LogPath, $"{DateTimeOffset.Now:O} {context}{Environment.NewLine}{error}{Environment.NewLine}");
+    }
     public static T Load<T>(string path, T fallback)
     {
         try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) ?? fallback : fallback; }
@@ -38,11 +44,17 @@ internal sealed class Engine : IDisposable
     {
         ISource[] sources = [new WallhavenSource(), new NasaSource(), new CommonsSource()];
         var candidates = new List<Candidate>();
+        int failureCount = 0;
+        void RecordFailure(string context, Exception error)
+        {
+            Settings.LogError(context, error);
+            failureCount++;
+        }
         foreach (var source in sources)
         {
             try { candidates.AddRange(await source.FindAsync(client, ct)); }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"{source.Name}: {ex.Message}"); }
+            catch (Exception ex) { RecordFailure($"Source '{source.Name}' failed", ex); }
         }
         var settings = Settings.Load(Settings.SettingsPath, new Settings());
         var history = History();
@@ -50,7 +62,12 @@ internal sealed class Engine : IDisposable
         var available = candidates.Where(c => settings.Categories.Contains(c.Category, StringComparer.OrdinalIgnoreCase))
             .Where(c => c.Width >= 1920 && c.Height >= 1080 && c.Width >= c.Height)
             .Where(c => !used.Contains((c.Source, c.Id))).GroupBy(c => (c.Source, c.Id)).Select(g => g.First()).ToList();
-        if (available.Count == 0) return null;
+        if (available.Count == 0)
+        {
+            if (failureCount > 0)
+                throw new InvalidOperationException($"Could not retrieve wallpaper candidates ({failureCount} failure(s)). See {Settings.LogPath} for details.");
+            return null;
+        }
         var recent = history.OrderByDescending(x => x.SavedAt).ToList();
         var categories = available.Select(x => x.Category).Distinct().ToList();
         var preferred = categories.OrderByDescending(cat =>
@@ -105,8 +122,10 @@ internal sealed class Engine : IDisposable
                 return saved;
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            catch (Exception ex) { RecordFailure($"Candidate '{item.Id}' from {item.Source} failed", ex); }
         }
+        if (failureCount > 0)
+            throw new InvalidOperationException($"Could not download or save a wallpaper after {failureCount} failure(s). See {Settings.LogPath} for details.");
         return null;
     }
     public void Dispose() => client.Dispose();

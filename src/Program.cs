@@ -13,8 +13,22 @@ internal static class Program
         if (args.Contains("--once"))
         {
             using var engine = new Engine();
-            var saved = engine.DownloadAsync(CancellationToken.None).GetAwaiter().GetResult();
-            if (saved is not null && args.Contains("--set-wallpaper")) Engine.SetWallpaper(saved.FilePath);
+            try
+            {
+                var saved = engine.DownloadAsync(CancellationToken.None).GetAwaiter().GetResult();
+                if (saved is null) return;
+                if (args.Contains("--set-wallpaper") && !Engine.SetWallpaper(saved.FilePath))
+                {
+                    Settings.LogError("One-shot wallpaper setting failed",
+                        new InvalidOperationException($"Saved {saved.Title}, but Windows could not set the wallpaper."));
+                    Environment.ExitCode = 1;
+                }
+            }
+            catch (Exception ex)
+            {
+                Settings.LogError("One-shot operation failed", ex);
+                Environment.ExitCode = 1;
+            }
             return;
         }
         Application.Run(new TrayContext());
@@ -55,7 +69,11 @@ internal sealed class TrayContext : ApplicationContext
             var saved = await engine.DownloadAsync(CancellationToken.None);
             if (saved is null) { Notify("No eligible new wallpaper found."); return; }
             position = 0;
-            if (Settings.Load(Settings.SettingsPath, new Settings()).AutoSet) Engine.SetWallpaper(saved.FilePath);
+            if (Settings.Load(Settings.SettingsPath, new Settings()).AutoSet && !Engine.SetWallpaper(saved.FilePath))
+            {
+                Notify($"Saved {saved.Title}, but Windows could not set the wallpaper.");
+                return;
+            }
             Notify($"Saved {saved.Title}");
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Wallpaper Curator"); }
@@ -72,13 +90,15 @@ internal sealed class TrayContext : ApplicationContext
         var list = Engine.History().OrderByDescending(x => x.SavedAt).ToList();
         if (list.Count == 0) { Notify("No downloads yet."); return; }
         position = Math.Clamp(index, 0, list.Count - 1);
-        Notify(Engine.SetWallpaper(list[position].FilePath) ? list[position].Title : "Image file unavailable.");
+        Notify(Engine.SetWallpaper(list[position].FilePath)
+            ? list[position].Title
+            : "Could not set wallpaper. The image may be missing or Windows rejected it.");
     }
     private static void OpenImages()
     {
         string folder = Path.Combine(Settings.Root, "Images");
         Directory.CreateDirectory(folder);
-        Process.Start(new ProcessStartInfo("explorer.exe", folder) { UseShellExecute = true });
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
     }
     private static void ShowHistory()
     {
