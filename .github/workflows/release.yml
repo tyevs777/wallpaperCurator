@@ -1,0 +1,50 @@
+name: Windows unsigned release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Publish Windows application
+        shell: pwsh
+        run: dotnet publish ./WallpaperCurator.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ./publish
+      - name: Build unsigned installer
+        shell: pwsh
+        run: |
+          $compiler = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $compiler) { throw 'Inno Setup not found' }
+          & $compiler ./installer/WallpaperCurator.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+      - name: Generate checksum
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem ./dist/WallpaperCurator-Setup-*-win-x64.exe | Select-Object -First 1
+          if (-not $file) { throw 'No installer generated' }
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($file.Name)" | Set-Content -Encoding ascii ./dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WallpaperCurator-unsigned
+          path: |
+            dist/WallpaperCurator-Setup-*-win-x64.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Publish GitHub Release with generated notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $file = (Get-ChildItem ./dist/WallpaperCurator-Setup-*-win-x64.exe | Select-Object -First 1).FullName
+          gh release create '${{ github.ref_name }}' $file ./dist/SHA256SUMS.txt --verify-tag --generate-notes --notes 'Unsigned installer. Windows may display an Unknown Publisher warning.'

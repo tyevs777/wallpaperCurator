@@ -1,0 +1,49 @@
+# Wallpaper Curator
+
+A compact Windows .NET 10 notification-area app for collecting high-resolution wallpapers from Wallhaven, NASA APOD, and Wikimedia Commons. The project has one C# application, one unsigned installer script, and one GitHub Actions workflow.
+
+## Quick start
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+2. From the project root run `dotnet run` to launch the tray app.
+3. Right-click the tray icon to download, change wallpaper, view history, or change settings.
+4. To download once without the tray: `dotnet run -- --once`. Add `--set-wallpaper` to apply the result.
+
+Saved images and JSON history/settings are under `%LOCALAPPDATA%\WallpaperCurator`.
+
+## GitHub release
+1. Upload this entire folder's **contents** to the root of your GitHub repository, including the hidden `.github` folder.
+2. Open **Actions > Windows unsigned release > Run workflow** to test the build without creating a release.
+3. When it passes, push a tag like `v1.0.0` to publish an unsigned installer with generated release notes and a checksum.
+4. Keep the tag in sync with `AppVersion` in `installer/WallpaperCurator.iss`.
+
+## Limitations
+- This source package has not been compiled or run on Windows in the current environment. Test the first GitHub Actions build.
+- NASA APOD does not expose image dimensions; actual dimensions are verified after download. The program accepts JPEG and PNG images and does not upscale images.
+- Wallhaven uses its monthly toplist. NASA uses editorially chosen daily images. Wikimedia uses featured images. These are different selection signals, not a universal popularity metric.
+- The currently available categories are General, Space, and Featured. Additional thematic classification and source providers can be added later.
+- Daily automatic downloads require Windows Task Scheduler; startup-at-sign-in launches the tray only.
+- The installer is **unsigned**. No signing files or certificates are included.
+- Respect source licensing and attribution requirements before redistributing downloaded images.
+
+## Visual Studio Code (recommended)
+1. On Windows, install [VS Code](https://code.visualstudio.com/), the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), and Git.
+2. Open `WallpaperCurator.code-workspace` in VS Code. Install the recommended **C# Dev Kit** and **C#** extensions when prompted.
+3. Use **Terminal > Run Build Task** (`Ctrl+Shift+B`) to build.
+4. Press **F5** to debug the tray application, or **Terminal > Run Task > run tray app**.
+5. Use **Terminal > Run Task > download once** to fetch an image without launching the tray.
+
+### Push to GitHub from VS Code (no GitHub Desktop)
+Open the integrated terminal in this folder. If your repository is empty, run:
+
+```powershell
+git init
+git branch -M main
+git add .
+git commit -m "Initial Wallpaper Curator project"
+git remote add origin https://github.com/tyevs777/wallaperCurator.git
+git push -u origin main
+```
+
+If the GitHub repository already has commits, **clone it first** using VS Code's **Git: Clone** command, then copy these project files into the cloned folder, commit and push through VS Code Source Control. Do not force-push over existing history.
+
+Then visit **Actions > Windows unsigned release > Run workflow** on GitHub to build the unsigned installer.
