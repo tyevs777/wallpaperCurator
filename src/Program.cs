@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace WallpaperCurator;
@@ -39,6 +42,7 @@ internal sealed class TrayContext : ApplicationContext
 {
     private readonly Engine engine = new();
     private readonly NotifyIcon icon;
+    private readonly Icon trayIcon;
     private readonly ToolStripMenuItem download = new("Download now");
     private bool busy;
     private int position;
@@ -56,7 +60,8 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add("History", null, (_, _) => ShowHistory());
         menu.Items.Add("Open images folder", null, (_, _) => OpenImages());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
-        icon = new NotifyIcon { Icon = SystemIcons.Application, Text = "Wallpaper Curator", Visible = true, ContextMenuStrip = menu };
+        trayIcon = CreateTrayIcon();
+        icon = new NotifyIcon { Icon = trayIcon, Text = "Wallpaper Curator", Visible = true, ContextMenuStrip = menu };
         icon.DoubleClick += (_, _) => OpenImages();
     }
     private async Task DownloadAsync()
@@ -69,7 +74,7 @@ internal sealed class TrayContext : ApplicationContext
             var saved = await engine.DownloadAsync(CancellationToken.None);
             if (saved is null) { Notify("No eligible new wallpaper found."); return; }
             position = 0;
-            if (Settings.Load(Settings.SettingsPath, new Settings()).AutoSet && !Engine.SetWallpaper(saved.FilePath))
+            if (Settings.LoadSettings().AutoSet && !Engine.SetWallpaper(saved.FilePath))
             {
                 Notify($"Saved {saved.Title}, but Windows could not set the wallpaper.");
                 return;
@@ -111,11 +116,11 @@ internal sealed class TrayContext : ApplicationContext
     }
     private static void ShowSettings()
     {
-        var settings = Settings.Load(Settings.SettingsPath, new Settings());
+        var settings = Settings.LoadSettings();
         using var form = new Form { Text = "Settings", Width = 360, Height = 325, StartPosition = FormStartPosition.CenterScreen };
         var auto = new CheckBox { Left = 12, Top = 15, Width = 320, Text = "Set wallpaper after downloading", Checked = settings.AutoSet };
         var categories = new CheckedListBox { Left = 12, Top = 55, Width = 310, Height = 155, CheckOnClick = true };
-        foreach (string cat in new[] { "General", "Space", "Featured" }) categories.Items.Add(cat, settings.Categories.Contains(cat));
+        foreach (string cat in new[] { "Eye Candy", "Space", "Featured" }) categories.Items.Add(cat, settings.Categories.Contains(cat));
         var save = new Button { Left = 235, Top = 225, Width = 85, Text = "Save", DialogResult = DialogResult.OK };
         form.Controls.AddRange([auto, categories, save]);
         form.AcceptButton = save;
@@ -128,7 +133,79 @@ internal sealed class TrayContext : ApplicationContext
     {
         icon.Visible = false;
         icon.Dispose();
+        trayIcon.Dispose();
         engine.Dispose();
         base.ExitThreadCore();
     }
+
+    private static Icon CreateTrayIcon()
+    {
+        using var bitmap = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var bounds = new Rectangle(1, 1, 30, 30);
+            using var frame = RoundedRectangle(bounds, 7);
+            graphics.SetClip(frame);
+
+            using (var sky = new LinearGradientBrush(bounds, Color.FromArgb(31, 48, 79),
+                Color.FromArgb(105, 188, 207), LinearGradientMode.Vertical))
+                graphics.FillRectangle(sky, bounds);
+
+            using (var sun = new SolidBrush(Color.FromArgb(255, 219, 130)))
+                graphics.FillEllipse(sun, 20, 6, 7, 7);
+
+            using (var distantMountains = new SolidBrush(Color.FromArgb(89, 164, 160)))
+                graphics.FillPolygon(distantMountains,
+                [
+                    new Point(1, 23), new Point(9, 13), new Point(16, 22),
+                    new Point(23, 11), new Point(31, 23), new Point(31, 31), new Point(1, 31)
+                ]);
+
+            using (var snow = new SolidBrush(Color.FromArgb(225, 242, 233)))
+                graphics.FillPolygon(snow,
+                [
+                    new Point(23, 11), new Point(19, 16), new Point(22, 15),
+                    new Point(24, 17), new Point(27, 16)
+                ]);
+
+            using (var foregroundMountains = new SolidBrush(Color.FromArgb(29, 66, 84)))
+                graphics.FillPolygon(foregroundMountains,
+                [
+                    new Point(1, 26), new Point(9, 19), new Point(15, 25),
+                    new Point(22, 17), new Point(31, 25), new Point(31, 31), new Point(1, 31)
+                ]);
+
+            graphics.ResetClip();
+            using var outline = new Pen(Color.FromArgb(190, 205, 233), 1);
+            graphics.DrawPath(outline, frame);
+        }
+
+        IntPtr handle = bitmap.GetHicon();
+        try
+        {
+            using var source = Icon.FromHandle(handle);
+            return (Icon)source.Clone();
+        }
+        finally
+        {
+            DestroyIcon(handle);
+        }
+    }
+
+    private static GraphicsPath RoundedRectangle(Rectangle bounds, int radius)
+    {
+        var path = new GraphicsPath();
+        int diameter = radius * 2;
+        path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr handle);
 }

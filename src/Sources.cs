@@ -32,7 +32,7 @@ internal sealed class WallhavenSource : ISource
             int w = item.Number("dimension_x"), h = item.Number("dimension_y");
             if (image is null || page is null || w < 1920 || h < 1080 || w < h) continue;
             string id = item.Text("id");
-            output.Add(new Candidate(id, Name, $"General wallpaper {id}", "General", image, page, w, h, 1.0 - rank / 100.0));
+            output.Add(new Candidate(id, Name, $"Eye Candy wallpaper {id}", "Eye Candy", image, page, w, h, 1.0 - rank / 100.0));
         }
         return output;
     }

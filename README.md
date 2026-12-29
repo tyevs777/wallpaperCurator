@@ -21,7 +21,7 @@ One-shot failures are logged to `%LOCALAPPDATA%\WallpaperCurator\errors.log` and
 - This source package has not been compiled or run on Windows in the current environment. Test the first GitHub Actions build.
 - NASA APOD does not expose image dimensions; actual dimensions are verified after download. The program accepts JPEG and PNG images and does not upscale images.
 - Wallhaven uses its monthly toplist. NASA uses editorially chosen daily images. Wikimedia uses featured images. These are different selection signals, not a universal popularity metric.
-- The currently available categories are General, Space, and Featured. Additional thematic classification and source providers can be added later.
+- The available categories are Eye Candy (Wallhaven's monthly toplist), Space (NASA APOD), and Featured (Wikimedia Commons). Eye Candy is selected by default.
 - Daily automatic downloads require Windows Task Scheduler; startup-at-sign-in launches the tray only.
 - The installer is **unsigned**. No signing files or certificates are included.
 - Respect source licensing and attribution requirements before redistributing downloaded images.

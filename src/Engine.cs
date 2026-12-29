@@ -9,7 +9,7 @@ namespace WallpaperCurator;
 internal sealed class Settings
 {
     public bool AutoSet { get; set; }
-    public List<string> Categories { get; set; } = ["General", "Space", "Featured"];
+    public List<string> Categories { get; set; } = ["Eye Candy"];
     public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WallpaperCurator");
     public static string HistoryPath => Path.Combine(Root, "history.json");
     public static string SettingsPath => Path.Combine(Root, "settings.json");
@@ -23,6 +23,21 @@ internal sealed class Settings
     {
         try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) ?? fallback : fallback; }
         catch (JsonException) { return fallback; }
+    }
+    public static Settings LoadSettings()
+    {
+        var settings = Load(SettingsPath, new Settings());
+        settings.Categories ??= ["Eye Candy"];
+        bool legacyDefaults = settings.Categories.Count == 3 &&
+            new[] { "General", "Space", "Featured" }.All(category =>
+                settings.Categories.Contains(category, StringComparer.OrdinalIgnoreCase));
+        settings.Categories = legacyDefaults
+            ? ["Eye Candy"]
+            : settings.Categories.Select(category =>
+                    string.Equals(category, "General", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(category, "Eye Candy", StringComparison.OrdinalIgnoreCase) ? "Eye Candy" : category)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return settings;
     }
     public void Save()
     {
@@ -56,7 +71,7 @@ internal sealed class Engine : IDisposable
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { RecordFailure($"Source '{source.Name}' failed", ex); }
         }
-        var settings = Settings.Load(Settings.SettingsPath, new Settings());
+        var settings = Settings.LoadSettings();
         var history = History();
         var used = history.Select(x => (x.Source, x.Id)).ToHashSet();
         var available = candidates.Where(c => settings.Categories.Contains(c.Category, StringComparer.OrdinalIgnoreCase))
