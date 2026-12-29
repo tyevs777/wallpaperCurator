@@ -1,8 +1,18 @@
 # Wallpaper Curator
 
-A compact Windows .NET 10 notification-area app for collecting high-resolution wallpapers from Wallhaven, NASA APOD, and Wikimedia Commons. The project has one C# application, one unsigned installer script, and one GitHub Actions workflow.
+A compact Windows notification-area app for collecting high-resolution wallpapers from Wallhaven, NASA APOD, and Wikimedia Commons. This project includes the .NET 10 app and a parallel Python implementation.
 
 See the [Wallpaper Curator User Manual](docs/WallpaperCurator-User-Manual.pdf) for installation, tray controls, downloads, settings, and troubleshooting.
+
+## Python version
+The `python_app` folder contains a parallel Python implementation of the tray app and shares the same `%LOCALAPPDATA%\WallpaperCurator` settings, history, and image folder.
+
+1. Install Python 3.10 or later.
+2. From the project root, run `python -m pip install -r requirements-python.txt`.
+3. Launch the tray app with `python python_app\wallpaper_curator.py`.
+4. Use `python python_app\wallpaper_curator.py --once` to download without opening the tray; add `--set-wallpaper` to apply it without a preview.
+
+The Python tray version requires Windows, Tk support in the Python installation, Pillow, and pystray. One-shot mode is suitable for Task Scheduler and logs errors to `%LOCALAPPDATA%\WallpaperCurator\errors.log`.
 
 ## Quick start
 1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
