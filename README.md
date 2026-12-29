@@ -2,17 +2,14 @@
 
 A compact Windows notification-area app for collecting high-resolution wallpapers from Wallhaven, NASA APOD, and Wikimedia Commons. This project includes the .NET 10 app and a parallel Python implementation.
 
-See the [Wallpaper Curator User Manual](docs/WallpaperCurator-User-Manual.pdf) for installation, tray controls, downloads, settings, and troubleshooting.
+Manuals: [C# edition](docs/WallpaperCurator-CSharp-Manual.pdf) and [Python edition](docs/WallpaperCurator-Python-Manual.pdf).
 
 ## Python version
-The `python_app` folder contains a parallel Python implementation of the tray app and shares the same `%LOCALAPPDATA%\WallpaperCurator` settings, history, and image folder.
+The `python_app` folder contains **Wallpaper Curator Python**, a parallel Python implementation of the tray app. Its tray name is distinct, but it shares the same `%LOCALAPPDATA%\WallpaperCurator` settings, history, and image folder.
 
-1. Install Python 3.10 or later.
-2. From the project root, run `python -m pip install -r requirements-python.txt`.
-3. Launch the tray app with `python python_app\wallpaper_curator.py`.
-4. Use `python python_app\wallpaper_curator.py --once` to download without opening the tray; add `--set-wallpaper` to apply it without a preview.
+Download the standalone **Wallpaper Curator Python** installer from GitHub Releases. It bundles Python and its dependencies; Python does not need to be installed separately.
 
-The Python tray version requires Windows, Tk support in the Python installation, Pillow, and pystray. One-shot mode is suitable for Task Scheduler and logs errors to `%LOCALAPPDATA%\WallpaperCurator\errors.log`.
+To run from source, install Python 3.10 or later with Tk support, then run `python -m pip install -r requirements-python.txt` and `python python_app\wallpaper_curator.py` from the project root. Use `python python_app\wallpaper_curator.py --once` for a scheduled download; add `--set-wallpaper` to apply it without a preview.
 
 ## Quick start
 1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
@@ -24,10 +21,10 @@ Saved images and JSON history/settings are under `%LOCALAPPDATA%\WallpaperCurato
 One-shot failures are logged to `%LOCALAPPDATA%\WallpaperCurator\errors.log` and return a nonzero exit code.
 
 ## GitHub release
-1. Upload this entire folder's **contents** to the root of your GitHub repository, including the hidden `.github` folder.
-2. Open **Actions > Windows unsigned release > Run workflow** to test the build without creating a release.
-3. When it passes, push a tag like `v1.0.0` to publish an unsigned installer with generated release notes and a checksum.
-4. Keep the tag in sync with `AppVersion` in `installer/WallpaperCurator.iss`.
+1. The **Windows unsigned release** workflow builds separate self-contained C# and Python installers.
+2. Open **Actions > Windows unsigned release > Run workflow** to test both installers without creating a release.
+3. When it passes, push a tag like `v1.0.0` to publish both unsigned installers with generated release notes and checksums.
+4. Keep the tag in sync with `AppVersion` in both installer scripts.
 
 ## Limitations
 - The app builds and runs on Windows; the release workflow and installer still need a release-build test.
@@ -35,7 +32,7 @@ One-shot failures are logged to `%LOCALAPPDATA%\WallpaperCurator\errors.log` and
 - Wallhaven uses its monthly toplist. NASA uses editorially chosen daily images. Wikimedia uses featured images. These are different selection signals, not a universal popularity metric.
 - The available categories are Eye Candy (Wallhaven's monthly toplist), Space (NASA APOD), and Featured (Wikimedia Commons). Eye Candy is selected by default.
 - Daily automatic downloads require Windows Task Scheduler; startup-at-sign-in launches the tray only.
-- The installer is **unsigned**. No signing files or certificates are included.
+- Both installers are **unsigned**. No signing files or certificates are included.
 - Respect source licensing and attribution requirements before redistributing downloaded images.
 
 ## Visual Studio Code (recommended)

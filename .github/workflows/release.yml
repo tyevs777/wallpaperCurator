@@ -13,31 +13,44 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python packaging dependencies
+        shell: pwsh
+        run: python -m pip install -r requirements-python-packaging.txt
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --yes --no-progress
-      - name: Publish Windows application
+      - name: Publish C# application
         shell: pwsh
         run: dotnet publish ./WallpaperCurator.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ./publish
-      - name: Build unsigned installer
+      - name: Package Python application
+        shell: pwsh
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name WallpaperCuratorPython --distpath ./dist/python --workpath ./build/python --specpath ./build/python --collect-all PIL --collect-all pystray --hidden-import pystray._win32 ./python_app/wallpaper_curator.py
+      - name: Build C# and Python installers
         shell: pwsh
         run: |
           $compiler = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $compiler) { throw 'Inno Setup not found' }
           & $compiler ./installer/WallpaperCurator.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'C# installer build failed' }
+          & $compiler ./installer/WallpaperCuratorPython.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Python installer build failed' }
       - name: Generate checksum
         shell: pwsh
         run: |
-          $file = Get-ChildItem ./dist/WallpaperCurator-Setup-*-win-x64.exe | Select-Object -First 1
-          if (-not $file) { throw 'No installer generated' }
-          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($file.Name)" | Set-Content -Encoding ascii ./dist/SHA256SUMS.txt
+          $files = Get-ChildItem ./dist/WallpaperCurator-*-Setup-*-win-x64.exe
+          if (-not $files) { throw 'No installers generated' }
+          foreach ($file in $files) {
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)" | Add-Content -Encoding ascii ./dist/SHA256SUMS.txt
+          }
       - uses: actions/upload-artifact@v4
         with:
-          name: WallpaperCurator-unsigned
+          name: WallpaperCurator-installers-unsigned
           path: |
-            dist/WallpaperCurator-Setup-*-win-x64.exe
+            dist/WallpaperCurator-*-Setup-*-win-x64.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
       - name: Publish GitHub Release with generated notes
@@ -46,5 +59,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $file = (Get-ChildItem ./dist/WallpaperCurator-Setup-*-win-x64.exe | Select-Object -First 1).FullName
-          gh release create '${{ github.ref_name }}' $file ./dist/SHA256SUMS.txt --verify-tag --generate-notes --notes 'Unsigned installer. Windows may display an Unknown Publisher warning.'
+          $csharp = (Get-ChildItem ./dist/WallpaperCurator-CSharp-Setup-*-win-x64.exe | Select-Object -First 1).FullName
+          $python = (Get-ChildItem ./dist/WallpaperCurator-Python-Setup-*-win-x64.exe | Select-Object -First 1).FullName
+          gh release create '${{ github.ref_name }}' $csharp $python ./dist/SHA256SUMS.txt --verify-tag --generate-notes --notes 'Unsigned installers. Windows may display an Unknown Publisher warning.'

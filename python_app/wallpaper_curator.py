@@ -21,7 +21,8 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageTk
 
-APP_NAME = "WallpaperCurator"
+APP_DATA_DIRECTORY = "WallpaperCurator"
+DISPLAY_NAME = "Wallpaper Curator Python"
 CATEGORIES = ("Eye Candy", "Space", "Featured")
 MAX_IMAGE_BYTES = 50_000_000
 USER_AGENT = "WallpaperCurator/1.0 (personal wallpaper app)"
@@ -30,8 +31,8 @@ USER_AGENT = "WallpaperCurator/1.0 (personal wallpaper app)"
 def data_root() -> Path:
     local_app_data = os.environ.get("LOCALAPPDATA")
     if local_app_data:
-        return Path(local_app_data) / APP_NAME
-    return Path.home() / ".local" / "share" / APP_NAME
+        return Path(local_app_data) / APP_DATA_DIRECTORY
+    return Path.home() / ".local" / "share" / APP_DATA_DIRECTORY
 
 
 def setup_logging() -> None:
@@ -461,9 +462,9 @@ class TrayApplication:
         self.position = 0
         self.history = load_history()
         self.icon = pystray.Icon(
-            APP_NAME,
+            DISPLAY_NAME,
             self._tray_image(),
-            "Wallpaper Curator",
+            DISPLAY_NAME,
             pystray.Menu(
                 pystray.MenuItem("Download now", self._menu_download),
                 pystray.MenuItem("Set latest", self._menu_latest),
@@ -537,9 +538,9 @@ class TrayApplication:
     def _download_complete(self, saved: SavedImage | None, error: Exception | None) -> None:
         self.busy = False
         if error:
-            self.messagebox.showerror("Wallpaper Curator", str(error))
+            self.messagebox.showerror(DISPLAY_NAME, str(error))
         elif saved is None:
-            self.icon.notify("No eligible new wallpaper found.", "Wallpaper Curator")
+            self.icon.notify("No eligible new wallpaper found.", DISPLAY_NAME)
         else:
             self.history = load_history()
             self.position = 0
@@ -547,10 +548,10 @@ class TrayApplication:
                 success = set_wallpaper(saved.file_path)
                 self.icon.notify(
                     f"Set {saved.title}" if success else f"Saved {saved.title}, but Windows could not set the wallpaper.",
-                    "Wallpaper Curator",
+                    DISPLAY_NAME,
                 )
             else:
-                self.icon.notify(f"Saved {saved.title}; not applied.", "Wallpaper Curator")
+                self.icon.notify(f"Saved {saved.title}; not applied.", DISPLAY_NAME)
 
     def _preview(self, saved: SavedImage) -> bool:
         from tkinter import ttk
@@ -570,7 +571,7 @@ class TrayApplication:
             photo = ImageTk.PhotoImage(preview_image)
         except Exception as error:
             window.destroy()
-            self.messagebox.showerror("Wallpaper Curator", f"Could not open preview: {error}")
+            self.messagebox.showerror(DISPLAY_NAME, f"Could not open preview: {error}")
             return False
 
         image_label = ttk.Label(window, image=photo, anchor="center")
@@ -603,13 +604,13 @@ class TrayApplication:
     def _set_history(self, index: int) -> None:
         self.history = sorted(load_history(), key=lambda item: item.saved_at, reverse=True)
         if not self.history:
-            self.icon.notify("No downloads yet.", "Wallpaper Curator")
+            self.icon.notify("No downloads yet.", DISPLAY_NAME)
             return
         self.position = max(0, min(index, len(self.history) - 1))
         item = self.history[self.position]
         self.icon.notify(
             item.title if set_wallpaper(item.file_path) else "Could not set wallpaper; the image may be missing or Windows rejected it.",
-            "Wallpaper Curator",
+            DISPLAY_NAME,
         )
 
     def _show_settings(self) -> None:
